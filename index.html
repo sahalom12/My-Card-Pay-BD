@@ -4,26 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Card Pay BD - Dashboard</title>
-<script src="https://cdn.tailwindcss.com">
-    // Live Device / Active Install Heartbeat
-    (function cpbdDevicePing() {
-      try {
-        const ua = navigator.userAgent || '';
-        const plat = /android/i.test(ua) ? 'Android' : (/iphone|ipad/i.test(ua) ? 'iOS' : 'Desktop/Web');
-        const scr = (screen.width || 0) + 'x' + (screen.height || 0);
-        const rawKey = (typeof getDeviceSignature === 'function' ? getDeviceSignature() : (plat + '_' + scr + '_' + ua.slice(0, 32)));
-        const devKey = String(rawKey).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
-        const nowIso = new Date().toISOString();
-        const email = (function(){ try { const u = JSON.parse(localStorage.getItem('card_current_user') || '{}'); return u.email || 'guest'; } catch(e){ return 'guest'; } })();
-        fetch('https://my-card-wallat-default-rtdb.firebaseio.com/app_devices/' + devKey + '.json', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ deviceId: devKey, platform: plat, screen: scr, userEmail: email, lastActive: nowIso })
-        }).catch(() => {});
-      } catch (e) {}
-    })();
-
-</script>
+<script src="https://cdn.tailwindcss.com"></script>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 
 
@@ -6049,6 +6030,26 @@ details.cpbd-faq p {
       if (t1) t1.textContent = str;
       if (t2) t2.textContent = str;
     }, 1000);
+  })();
+</script>
+
+
+<script id="cpbd-device-ping-script">
+  (function cpbdDevicePing() {
+    try {
+      const ua = navigator.userAgent || '';
+      const plat = /android/i.test(ua) ? 'Android' : (/iphone|ipad/i.test(ua) ? 'iOS' : 'Desktop/Web');
+      const scr = (screen.width || 0) + 'x' + (screen.height || 0);
+      const rawKey = (typeof getDeviceSignature === 'function' ? getDeviceSignature() : (plat + '_' + scr + '_' + ua.slice(0, 32)));
+      const devKey = String(rawKey).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+      const nowIso = new Date().toISOString();
+      const email = (function(){ try { const u = JSON.parse(localStorage.getItem('card_current_user') || '{}'); return u.email || 'guest'; } catch(e){ return 'guest'; } })();
+      fetch('https://my-card-wallat-default-rtdb.firebaseio.com/app_devices/' + devKey + '.json', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: devKey, platform: plat, screen: scr, userEmail: email, lastActive: nowIso })
+      }).catch(() => {});
+    } catch (e) {}
   })();
 </script>
 
