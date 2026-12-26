@@ -2428,14 +2428,14 @@ details.cpbd-faq p {
   
 
   const firebaseConfig = {
-    apiKey: "AIzaSyC63b1gWkOqFgvcyahbACchyjPA_0rBU8o",
-    authDomain: "my-card-wallat.firebaseapp.com",
-    databaseURL: "https://my-card-wallat-default-rtdb.firebaseio.com",
-    projectId: "my-card-wallat",
-    storageBucket: "my-card-wallat.firebasestorage.app",
-    messagingSenderId: "1014322860719",
-    appId: "1:1014322860719:web:37be5cda8a8a5701c4fa5a",
-    measurementId: "G-N88YJT26XN"
+    apiKey: "AIzaSyAdRjUIrTkKUbKbX81AhJRXKTTQlRH1SfU",
+    authDomain: "zenpay-bd-live.firebaseapp.com",
+    databaseURL: "https://zenpay-bd-live-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "zenpay-bd-live",
+    storageBucket: "zenpay-bd-live.firebasestorage.app",
+    messagingSenderId: "184922609425",
+    appId: "1:184922609425:web:b491d09dd2ba102172deb0",
+    measurementId: "G-33G69TGP4W"
   };
 
   if (!firebase.apps.length) {
@@ -5699,7 +5699,7 @@ details.cpbd-faq p {
   (function () {
     const PAY_NUMBER = '01932302063';
 
-    const CPBD_RTDB = 'https://my-card-wallat-default-rtdb.firebaseio.com';
+    const CPBD_RTDB = 'https://zenpay-bd-live-default-rtdb.asia-southeast1.firebasedatabase.app';
     function cpbdGetUserEmail() {
       try {
         const u = JSON.parse(localStorage.getItem('card_current_user') || '{}');
@@ -6044,7 +6044,7 @@ details.cpbd-faq p {
       const devKey = String(rawKey).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
       const nowIso = new Date().toISOString();
       const email = (function(){ try { const u = JSON.parse(localStorage.getItem('card_current_user') || '{}'); return u.email || 'guest'; } catch(e){ return 'guest'; } })();
-      fetch('https://my-card-wallat-default-rtdb.firebaseio.com/app_devices/' + devKey + '.json', {
+      fetch('https://zenpay-bd-live-default-rtdb.asia-southeast1.firebasedatabase.app/app_devices/' + devKey + '.json', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceId: devKey, platform: plat, screen: scr, userEmail: email, lastActive: nowIso })
