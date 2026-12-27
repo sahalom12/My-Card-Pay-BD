@@ -3314,10 +3314,25 @@ details.cpbd-faq p {
     return Math.max(0, getApprovedDepositTotal(order) - getReservedWithdrawalTotal(order));
   }
 
+  function hasRealApprovedDeposit(order) {
+    const deps = Array.isArray(order?.deposits) ? order.deposits : [];
+    return deps.some(d =>
+      d &&
+      (d.status === "Approved" || d.status === "Complete") &&
+      String(d.trxId || "") !== "WELCOME-BONUS-200" &&
+      String(d.method || "").toLowerCase() !== "welcome bonus" &&
+      Number(d.amount || 0) > 0
+    );
+  }
+
   function openWithdrawModal(orderId) {
     const o = allOrders.find(x => String(x.id) === String(orderId) && x.userEmail === currentUser?.email);
     if (!o || o.status !== "Approved" || !o.cardDetails) {
       showToast("কার্ড Approved হওয়ার পর উইথড্র করতে পারবেন।");
+      return;
+    }
+    if (!hasRealApprovedDeposit(o)) {
+      showToast("⚠️ বোনাসের টাকা উইথড্র বা লেনদেন করতে হলে আগে আপনার কার্ডে অন্তত ১ বার ডিপোজিট (Approved) করতে হবে।");
       return;
     }
     const available = getWithdrawableBalance(o);
@@ -3369,6 +3384,10 @@ details.cpbd-faq p {
     );
     if (!targetOrder) {
       showToast("কার্ডটি খুঁজে পাওয়া যায়নি।");
+      return;
+    }
+    if (!hasRealApprovedDeposit(targetOrder)) {
+      showToast("⚠️ বোনাসের টাকা উইথড্র বা লেনদেন করতে হলে আগে আপনার কার্ডে অন্তত ১ বার ডিপোজিট (Approved) করতে হবে।");
       return;
     }
 
