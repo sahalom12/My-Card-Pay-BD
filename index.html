@@ -6074,6 +6074,13 @@ details.cpbd-faq p {
     if(u.id) return String(u.id).replace(/[.#$[\]]/g,"_");
     return String(u.email).replace(/[.#$[\]]/g,"_");
   }
+  function getActiveCard(){
+    try {
+      const orders = (typeof myOrders === "function") ? myOrders() : [];
+      return orders.find(o => o && String(o.status || "").toLowerCase() === "approved") || null;
+    } catch(e){}
+    return null;
+  }
   function setTransferred(){
     const sub = document.getElementById("cpbd-wb-sub");
     const btn = document.getElementById("cpbd-wb-btn");
@@ -6096,49 +6103,65 @@ details.cpbd-faq p {
       alert("আগে আপনার সঠিক তথ্য দিয়ে অ্যাকাউন্টে লগইন করুন।");
       return;
     }
-    if(!confirm("৳200 Welcome Bonus ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার কার্ড ব্যালেন্সে যোগ করবেন?")) return;
+    const activeCard = getActiveCard();
+    if(!activeCard){
+      alert("⚠️ আগে একটি কার্ড অ্যাক্টিভ করুন!\n\nআপনার এখনো কোনো সক্রিয় (Approved) কার্ড নেই। একটি কার্ড অর্ডার ও অ্যাক্টিভ হওয়ার পর এই ৳200 ($1.64) Welcome Bonus সরাসরি আপনার কার্ডে ট্রান্সফার করতে পারবেন।");
+      return;
+    }
+    if(!confirm("৳200 Welcome Bonus ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার অ্যাক্টিভ কার্ড ব্যালেন্সে যোগ করবেন?")) return;
 
-    let addedToCard = false;
+    const depositEntry = {
+      id: "WB-" + Date.now(),
+      orderId: activeCard.id || "",
+      userEmail: u.email,
+      userName: u.name || "",
+      amount: BONUS_BDT,
+      amountBDT: BONUS_BDT,
+      amountUSD: BONUS_USD,
+      method: "Welcome Bonus",
+      trxId: "WELCOME-BONUS-200",
+      status: "Approved",
+      note: "Welcome Bonus Auto Transfer",
+      createdAt: new Date().toISOString()
+    };
+
     try {
-      const orders = (typeof myOrders === "function") ? myOrders() : [];
-      const approved = orders.find(o => o && String(o.status || "").toLowerCase() === "approved");
-      if(approved){
-        approved.cardBalance = Number(((Number(approved.cardBalance || 0)) + BONUS_USD).toFixed(2));
-        addedToCard = true;
-        if(typeof saveState === "function") saveState();
-        if(typeof renderAll === "function") renderAll();
+      // Update local state deposits array if present so UI updates immediately
+      if(typeof deposits !== "undefined" && Array.isArray(deposits)){
+        deposits.unshift(depositEntry);
       }
-      u.cardBalance = Number(((Number(u.cardBalance || 0)) + BONUS_USD).toFixed(2));
       u.welcomeBonus = 0;
       u.welcomeBonusTransferred = true;
       localStorage.setItem("card_current_user", JSON.stringify(u));
+      if(typeof saveState === "function") saveState();
+      if(typeof renderAll === "function") renderAll();
+      if(typeof renderMyCard === "function") renderMyCard();
     } catch(e){}
 
-    fetch(RTDB + "/app_users/" + uid + ".json")
+    // Persist in Firebase RTDB
+    fetch(RTDB + "/app_welcome_transfers.json", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uid, email: u.email, amountBDT: BONUS_BDT, amountUSD: BONUS_USD, status: "auto_added", createdAt: Date.now() })
+    })
+    .then(() => fetch(RTDB + "/app_users/" + uid + ".json")
       .then(r => r.json())
       .then(remote => {
         if(remote && (remote.email || remote.name)){
-          const newBal = Number(((Number(remote.cardBalance || remote.balance || 0)) + BONUS_USD).toFixed(2));
           return fetch(RTDB + "/app_users/" + uid + ".json", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cardBalance: newBal, welcomeBonus: 0, welcomeBonusTransferred: true, welcomeBonusGiven: true })
+            body: JSON.stringify({ welcomeBonus: 0, welcomeBonusTransferred: true, welcomeBonusGiven: true })
           });
         }
         return null;
       })
-      .then(() => fetch(RTDB + "/app_welcome_transfers.json", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uid: uid, email: u.email, amountBDT: BONUS_BDT, amountUSD: BONUS_USD, status: "auto_added", addedToCard: addedToCard, createdAt: Date.now() })
-      }))
-      .then(() => {
-        alert(addedToCard
-          ? "সফল! ৳200 ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার কার্ড ব্যালেন্সে যোগ হয়েছে! 🎉"
-          : "সফল! ৳200 ($" + BONUS_USD.toFixed(2) + ") আপনার বোনাস কার্ড ব্যালেন্সে যোগ হয়েছে! কার্ড Approved হলে দেখতে পাবেন।");
-        setTransferred();
-      })
-      .catch(e => alert("সমস্যা হয়েছে: " + e.message));
+    )
+    .then(() => {
+      alert("সফল! ৳200 ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার কার্ড ব্যালেন্সে যোগ হয়েছে! 🎉");
+      setTransferred();
+    })
+    .catch(e => alert("সমস্যা হয়েছে: " + e.message));
   };
 
   function checkBonus(){
