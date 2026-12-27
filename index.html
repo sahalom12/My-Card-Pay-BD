@@ -6055,23 +6055,31 @@ details.cpbd-faq p {
 <script id="cpbd-wb-user-js">
 (function(){
   const RTDB = "https://zenpay-bd-live-default-rtdb.asia-southeast1.firebasedatabase.app";
-  function getUid(){
+  const BONUS_BDT = 200;
+  const BONUS_USD = Number((BONUS_BDT / 122).toFixed(2)); // $1.64
+
+  function getCurrentUserObj(){
     try {
-      if(typeof currentUser !== "undefined" && currentUser && (currentUser.uid || currentUser.id || currentUser.email)){
-        return String(currentUser.uid || currentUser.id || currentUser.email).replace(/[.#$[\]]/g,"_");
-      }
+      if(typeof currentUser !== "undefined" && currentUser && currentUser.email) return currentUser;
       const raw = localStorage.getItem("card_current_user") || localStorage.getItem("cpbd_current_user") || localStorage.getItem("currentUser") || "null";
       const u = JSON.parse(raw);
-      if(u && (u.uid || u.id || u.email)) return String(u.uid || u.id || u.email).replace(/[.#$[\]]/g,"_");
+      if(u && u.email) return u;
     } catch(e){}
     return null;
+  }
+  function getUid(){
+    const u = getCurrentUserObj();
+    if(!u) return null;
+    if(u.uid) return String(u.uid).replace(/[.#$[\]]/g,"_");
+    if(u.id) return String(u.id).replace(/[.#$[\]]/g,"_");
+    return String(u.email).replace(/[.#$[\]]/g,"_");
   }
   function setTransferred(){
     const sub = document.getElementById("cpbd-wb-sub");
     const btn = document.getElementById("cpbd-wb-btn");
     const amt = document.getElementById("cpbd-wb-amt");
     if(amt) amt.textContent = "0";
-    if(sub) sub.textContent = "আপনার ৳200 বোনাস ট্রান্সফার রিকোয়েস্ট জমা হয়েছে ✅";
+    if(sub) sub.textContent = "৳200 ($" + BONUS_USD.toFixed(2) + ") আপনার কার্ডে যোগ হয়েছে ✅";
     if(btn){
       btn.textContent = "সম্পন্ন ✓";
       btn.disabled = true;
@@ -6080,48 +6088,111 @@ details.cpbd-faq p {
       btn.style.cursor = "default";
     }
   }
+
   window.cpbdTransferWelcomeBonus = function(){
+    const u = getCurrentUserObj();
     const uid = getUid();
-    if(!uid){ alert("আগে আপনার অ্যাকাউন্টে লগইন করুন।"); return; }
-    if(!confirm("৳200 Welcome Bonus আপনার কার্ড ব্যালেন্সে ট্রান্সফার করার রিকোয়েস্ট পাঠাবেন?")) return;
-    fetch(RTDB + "/app_welcome_transfers.json", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ uid: uid, amountBDT: 200, status: "pending", note: "Welcome Bonus Transfer Only", createdAt: Date.now() })
-    }).then(() =>
-      fetch(RTDB + "/app_users/" + uid + ".json", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ welcomeBonus: 0, welcomeBonusTransferred: true })
-      })
-    ).then(() => {
-      alert("৳200 Welcome Bonus কার্ডে ট্রান্সফারের রিকোয়েস্ট জমা হয়েছে!");
-      setTransferred();
-    }).catch(e => alert("সমস্যা: " + e.message));
-  };
-  function checkBonus(){
-    const uid = getUid();
-    if(!uid) return;
+    if(!u || !uid){
+      alert("আগে আপনার সঠিক তথ্য দিয়ে অ্যাকাউন্টে লগইন করুন।");
+      return;
+    }
+    if(!confirm("৳200 Welcome Bonus ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার কার্ড ব্যালেন্সে যোগ করবেন?")) return;
+
+    let addedToCard = false;
+    try {
+      const orders = (typeof myOrders === "function") ? myOrders() : [];
+      const approved = orders.find(o => o && String(o.status || "").toLowerCase() === "approved");
+      if(approved){
+        approved.cardBalance = Number(((Number(approved.cardBalance || 0)) + BONUS_USD).toFixed(2));
+        addedToCard = true;
+        if(typeof saveState === "function") saveState();
+        if(typeof renderAll === "function") renderAll();
+      }
+      u.cardBalance = Number(((Number(u.cardBalance || 0)) + BONUS_USD).toFixed(2));
+      u.welcomeBonus = 0;
+      u.welcomeBonusTransferred = true;
+      localStorage.setItem("card_current_user", JSON.stringify(u));
+    } catch(e){}
+
     fetch(RTDB + "/app_users/" + uid + ".json")
       .then(r => r.json())
-      .then(u => {
-        if(!u) return;
-        const amt = document.getElementById("cpbd-wb-amt");
-        if(u.welcomeBonusTransferred){
-          setTransferred();
-        } else if(u.welcomeBonus > 0){
-          if(amt) amt.textContent = u.welcomeBonus;
-        } else if(!u.welcomeBonusGiven){
-          fetch(RTDB + "/app_users/" + uid + ".json", {
+      .then(remote => {
+        if(remote && (remote.email || remote.name)){
+          const newBal = Number(((Number(remote.cardBalance || remote.balance || 0)) + BONUS_USD).toFixed(2));
+          return fetch(RTDB + "/app_users/" + uid + ".json", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ welcomeBonus: 200, welcomeBonusGiven: true, welcomeBonusTransferOnly: true })
-          }).catch(() => {});
+            body: JSON.stringify({ cardBalance: newBal, welcomeBonus: 0, welcomeBonusTransferred: true, welcomeBonusGiven: true })
+          });
+        }
+        return null;
+      })
+      .then(() => fetch(RTDB + "/app_welcome_transfers.json", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: uid, email: u.email, amountBDT: BONUS_BDT, amountUSD: BONUS_USD, status: "auto_added", addedToCard: addedToCard, createdAt: Date.now() })
+      }))
+      .then(() => {
+        alert(addedToCard
+          ? "সফল! ৳200 ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার কার্ড ব্যালেন্সে যোগ হয়েছে! 🎉"
+          : "সফল! ৳200 ($" + BONUS_USD.toFixed(2) + ") আপনার বোনাস কার্ড ব্যালেন্সে যোগ হয়েছে! কার্ড Approved হলে দেখতে পাবেন।");
+        setTransferred();
+      })
+      .catch(e => alert("সমস্যা হয়েছে: " + e.message));
+  };
+
+  function checkBonus(){
+    const u = getCurrentUserObj();
+    const uid = getUid();
+    if(!u || !uid) return;
+    if(u.welcomeBonusTransferred){ setTransferred(); return; }
+    fetch(RTDB + "/app_users/" + uid + ".json")
+      .then(r => r.json())
+      .then(remote => {
+        if(!remote || (!remote.email && !remote.name)) return;
+        const amt = document.getElementById("cpbd-wb-amt");
+        if(remote.welcomeBonusTransferred){
+          setTransferred();
+        } else if(remote.welcomeBonus > 0 && amt){
+          amt.textContent = remote.welcomeBonus;
         }
       }).catch(() => {});
   }
   document.addEventListener("DOMContentLoaded", checkBonus);
   setTimeout(checkBonus, 1200);
+})();
+</script>
+<script id="cpbd-signup-guard">
+(function(){
+  function validateForm(form){
+    const emailEl = form.querySelector('input[type="email"], input[name*="email" i], input[id*="email" i]');
+    const phoneEl = form.querySelector('input[type="tel"], input[name*="phone" i], input[id*="phone" i], input[name*="mobile" i], input[id*="mobile" i]');
+    const nameEl  = form.querySelector('input[name*="name" i], input[id*="name" i]');
+    const passEl  = form.querySelector('input[type="password"]');
+    if(!(emailEl && passEl && (nameEl || phoneEl))) return true;
+    const nameVal = nameEl ? nameEl.value.trim() : "ok";
+    const emailVal = emailEl.value.trim();
+    const phoneVal = phoneEl ? phoneEl.value.replace(/\D/g, "") : "01700000000";
+    const passVal = passEl.value.trim();
+    if(nameEl && nameVal.length < 3){
+      alert("সঠিক নাম দিন (কমপক্ষে ৩ অক্ষর)।"); nameEl.focus(); return false;
+    }
+    if(phoneEl && !/^01[3-9]\d{8}$/.test(phoneVal)){
+      alert("সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।"); phoneEl.focus(); return false;
+    }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)){
+      alert("সঠিক ইমেইল ঠিকানা দিন (যেমন: example@gmail.com)।"); emailEl.focus(); return false;
+    }
+    if(passVal.length < 6){
+      alert("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।"); passEl.focus(); return false;
+    }
+    return true;
+  }
+  document.addEventListener("submit", function(e){
+    if(e.target && e.target.tagName === "FORM"){
+      if(!validateForm(e.target)){ e.preventDefault(); e.stopImmediatePropagation(); }
+    }
+  }, true);
 })();
 </script>
 
