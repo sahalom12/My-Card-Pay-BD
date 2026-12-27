@@ -1260,6 +1260,7 @@ details.cpbd-faq p {
   }
 </style>
 
+
 </head>
 <body class="font-sans text-gray-800 antialiased">
 
@@ -1529,8 +1530,9 @@ details.cpbd-faq p {
       <button type="button" id="shop-tab-more" onclick="cpbdOpenModal('hub')" class="cpbd-tab-btn-4 rounded-xl font-black tracking-tight text-cyan-200 bg-cyan-500/15 border border-cyan-400/30 hover:text-white flex items-center justify-center gap-1 active:scale-95 transition whitespace-nowrap">
         <i class="fa-solid fa-grid-2 text-cyan-300 text-[9px]"></i> All Service
       </button>
-    </div>
+      </div>
 
+    
     <!-- FF Top Up Section -->
     <div id="ff-topup-section" class="mb-5 hidden">
       <div class="flex items-center justify-between gap-2 mb-3">
@@ -2104,7 +2106,7 @@ details.cpbd-faq p {
  <div class="max-w-md mx-auto grid grid-cols-5">
   <button class="nav-btn p-3 text-[11px] font-bold active" onclick="showPage('home',this)"><i class="fa-solid fa-house block text-base mb-1"></i>Home</button>
   <button class="nav-btn p-3 text-[11px] font-bold" onclick="showPage('orders',this)"><i class="fa-solid fa-receipt block text-base mb-1"></i>Orders</button>
-  <button class="nav-btn p-3 text-[11px] font-bold" onclick="showPage('card',this)"><i class="fa-solid fa-credit-card block text-base mb-1"></i>My Card</button>
+  <button class="nav-btn p-3 text-[11px] font-bold" onclick="showPage('card')"><i class="fa-solid fa-credit-card block text-base mb-1"></i>My Card</button>
   <button class="nav-btn p-3 text-[11px] font-bold" onclick="showPage('support',this)"><i class="fa-brands fa-whatsapp block text-base mb-1"></i>Support</button>
   <button class="nav-btn p-3 text-[11px] font-bold" onclick="showPage('profile',this)"><i class="fa-solid fa-user block text-base mb-1"></i>Profile</button>
  </div>
@@ -6051,6 +6053,71 @@ details.cpbd-faq p {
       }).catch(() => {});
     } catch (e) {}
   })();
+</script>
+
+
+<script id="cpbd-wb-user-js">
+(function(){
+  const RTDB = "https://zenpay-bd-live-default-rtdb.asia-southeast1.firebasedatabase.app";
+  function getUid(){
+    try {
+      if(typeof currentUser !== "undefined" && currentUser && currentUser.uid) return currentUser.uid;
+      const u = JSON.parse(localStorage.getItem("cpbd_current_user") || localStorage.getItem("currentUser") || "null");
+      if(u && (u.uid || u.id || u.email)) return String(u.uid || u.id || u.email).replace(/[.#$[\]]/g,"_");
+    } catch(e){}
+    return null;
+  }
+  function renderBanner(amt){
+    let box = document.getElementById("cpbd-wb-banner");
+    if(!box){
+      const target = document.getElementById("cpbd-visual-hub") || document.querySelector("main") || document.body;
+      box = document.createElement("div");
+      box.id = "cpbd-wb-banner";
+      box.style.cssText = "margin:10px 0 14px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(16,185,129,.22),rgba(6,182,212,.18));border:1px solid rgba(52,211,153,.45);display:flex;align-items:center;justify-content:space-between;gap:10px;";
+      if(target.id === "cpbd-visual-hub") target.parentNode.insertBefore(box, target);
+      else target.prepend(box);
+    }
+    box.innerHTML = `<div><div style="font-size:11px;font-weight:800;color:#6ee7b7;">🎁 Welcome Bonus (Transfer Only)</div><div style="font-size:20px;font-weight:900;color:#fff;">৳${amt}</div><div style="font-size:10px;color:#cbd5e1;">কার্ড কেনা যাবে না — শুধু আপনার কার্ডে ট্রান্সফার করুন</div></div><button type="button" onclick="cpbdTransferWelcomeBonus()" style="background:linear-gradient(90deg,#10b981,#06b6d4);color:#042f2e;border:none;border-radius:12px;padding:9px 12px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;">💳 কার্ডে ট্রান্সফার</button>`;
+  }
+  window.cpbdTransferWelcomeBonus = function(){
+    const uid = getUid();
+    if(!uid){ alert("আগে আপনার অ্যাকাউন্টে লগইন করুন।"); return; }
+    if(!confirm("৳200 Welcome Bonus আপনার কার্ড ব্যালেন্সে ট্রান্সফার করার রিকোয়েস্ট পাঠাবেন?")) return;
+    fetch(RTDB + "/app_welcome_transfers.json", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uid, amountBDT: 200, status: "pending", note: "Welcome Bonus Transfer Only", createdAt: Date.now() })
+    }).then(() =>
+      fetch(RTDB + "/app_users/" + uid + ".json", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ welcomeBonus: 0, welcomeBonusTransferred: true })
+      })
+    ).then(() => {
+      alert("৳200 Welcome Bonus কার্ডে ট্রান্সফারের রিকোয়েস্ট জমা হয়েছে!");
+      const b = document.getElementById("cpbd-wb-banner");
+      if(b) b.remove();
+    }).catch(e => alert("সমস্যা: " + e.message));
+  };
+  document.addEventListener("DOMContentLoaded", function(){
+    const uid = getUid();
+    if(!uid) return;
+    fetch(RTDB + "/app_users/" + uid + ".json")
+      .then(r => r.json())
+      .then(u => {
+        if(!u) return;
+        if(u.welcomeBonus > 0){
+          renderBanner(u.welcomeBonus);
+        } else if(!u.welcomeBonusGiven && !u.welcomeBonusTransferred){
+          fetch(RTDB + "/app_users/" + uid + ".json", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ welcomeBonus: 200, welcomeBonusGiven: true, welcomeBonusTransferOnly: true })
+          }).then(() => renderBanner(200));
+        }
+      }).catch(()=>{});
+  });
+})();
 </script>
 
 </body>
