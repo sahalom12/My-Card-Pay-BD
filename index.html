@@ -2920,6 +2920,9 @@ details.cpbd-faq p {
           createdAt: new Date().toLocaleString("en-GB")
         };
         return db.ref("app_users").push(userRecord).then(() => {
+          if (typeof firebase !== "undefined" && firebase.auth && typeof userRecord.password === "string" && userRecord.password.length >= 6) {
+            firebase.auth().createUserWithEmailAndPassword(email, userRecord.password).catch(() => {});
+          }
           currentUser = { name: fullName, email, phone };
           localStorage.setItem("card_current_user", JSON.stringify(currentUser));
           showToast("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!");
@@ -6296,6 +6299,77 @@ details.cpbd-faq p {
 </script>
 
 <script id="cpbd-social-auth-js">
+  window._cpbdCompleteSocialLogin = function(u, providerName) {
+    if (!u) return Promise.resolve();
+    const email = String(u.email || (u.uid + "@facebook.user")).trim().toLowerCase();
+    const fullName = String(u.displayName || "User").trim();
+    const phone = String(u.phoneNumber || "").trim();
+    return db.ref("app_users").once("value").then((snapshot) => {
+      const data = snapshot.val() || {};
+      const users = Object.values(data);
+      const matched = users.find(x => x && x.email && String(x.email).toLowerCase() === email);
+      if (matched) {
+        if (matched.banned === true) {
+          const r = matched.banReason ? " কারণ: " + matched.banReason : "";
+          alert("আপনার অ্যাকাউন্টটি ব্যান করা হয়েছে।" + r + " সাপোর্টে যোগাযোগ করুন।");
+          return;
+        }
+        currentUser = {
+          name: matched.name || matched.username || fullName,
+          email: matched.email || email,
+          phone: matched.phone || phone
+        };
+        localStorage.setItem("card_current_user", JSON.stringify(currentUser));
+        if (typeof showToast === "function") showToast("সফলভাবে লগইন হয়েছে!");
+        if (typeof openApp === "function") openApp();
+        if (typeof openWelcomeModal === "function") openWelcomeModal("login");
+        return;
+      }
+      let h = 2166136261;
+      for (let i = 0; i < email.length; i++) {
+        h ^= email.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const myRefCode = "CPBD" + (1000 + ((h >>> 0) % 9000));
+      const myDeviceSig = typeof getDeviceSignature === "function" ? getDeviceSignature() : "";
+      const userRecord = {
+        name: fullName,
+        username: fullName,
+        email: email,
+        password: "",
+        phone: phone,
+        authProvider: providerName || "google",
+        referralCode: myRefCode,
+        referredBy: "",
+        deviceSig: myDeviceSig,
+        refSuspicious: false,
+        referralBonusPaid: false,
+        refWalletUSD: 0,
+        refTotalEarnedUSD: 0,
+        refCount: 0,
+        createdAt: new Date().toLocaleString("en-GB")
+      };
+      return db.ref("app_users").push(userRecord).then(() => {
+        currentUser = { name: fullName, email: email, phone: phone };
+        localStorage.setItem("card_current_user", JSON.stringify(currentUser));
+        if (typeof showToast === "function") showToast("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!");
+        if (typeof openApp === "function") openApp();
+        if (typeof openWelcomeModal === "function") openWelcomeModal("signup");
+      });
+    });
+  };
+
+  // Redirect result listener (handles Chrome / WebView redirect return automatically)
+  if (typeof firebase !== "undefined" && firebase.auth) {
+    firebase.auth().getRedirectResult().then((result) => {
+      if (result && result.user) {
+        const prov = (result.credential && result.credential.providerId && result.credential.providerId.includes("facebook"))
+          ? "facebook" : "google";
+        window._cpbdCompleteSocialLogin(result.user, prov);
+      }
+    }).catch(() => {});
+  }
+
   window.socialAuthLogin = function(providerName) {
     if (typeof firebase === "undefined" || !firebase.auth) {
       alert("Firebase Auth লোড হয়নি। ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।");
@@ -6304,72 +6378,24 @@ details.cpbd-faq p {
     const provider = providerName === "facebook"
       ? new firebase.auth.FacebookAuthProvider()
       : new firebase.auth.GoogleAuthProvider();
+
     firebase.auth().signInWithPopup(provider)
       .then((result) => {
-        const u = result.user;
-        if (!u) return;
-        const email = String(u.email || (u.uid + "@facebook.user")).trim().toLowerCase();
-        const fullName = String(u.displayName || "User").trim();
-        const phone = String(u.phoneNumber || "").trim();
-        return db.ref("app_users").once("value").then((snapshot) => {
-          const data = snapshot.val() || {};
-          const users = Object.values(data);
-          const matched = users.find(x => x && x.email && String(x.email).toLowerCase() === email);
-          if (matched) {
-            if (matched.banned === true) {
-              const r = matched.banReason ? " কারণ: " + matched.banReason : "";
-              alert("আপনার অ্যাকাউন্টটি ব্যান করা হয়েছে।" + r + " সাপোর্টে যোগাযোগ করুন।");
-              return;
-            }
-            currentUser = {
-              name: matched.name || matched.username || fullName,
-              email: matched.email || email,
-              phone: matched.phone || phone
-            };
-            localStorage.setItem("card_current_user", JSON.stringify(currentUser));
-            if (typeof showToast === "function") showToast("সফলভাবে লগইন হয়েছে!");
-            if (typeof openApp === "function") openApp();
-            if (typeof openWelcomeModal === "function") openWelcomeModal("login");
-            return;
-          }
-          let h = 2166136261;
-          for (let i = 0; i < email.length; i++) {
-            h ^= email.charCodeAt(i);
-            h = Math.imul(h, 16777619);
-          }
-          const myRefCode = "CPBD" + (1000 + ((h >>> 0) % 9000));
-          const myDeviceSig = typeof getDeviceSignature === "function" ? getDeviceSignature() : "";
-          const userRecord = {
-            name: fullName,
-            username: fullName,
-            email: email,
-            password: "",
-            phone: phone,
-            authProvider: providerName,
-            referralCode: myRefCode,
-            referredBy: "",
-            deviceSig: myDeviceSig,
-            refSuspicious: false,
-            referralBonusPaid: false,
-            refWalletUSD: 0,
-            refTotalEarnedUSD: 0,
-            refCount: 0,
-            createdAt: new Date().toLocaleString("en-GB")
-          };
-          return db.ref("app_users").push(userRecord).then(() => {
-            currentUser = { name: fullName, email: email, phone: phone };
-            localStorage.setItem("card_current_user", JSON.stringify(currentUser));
-            if (typeof showToast === "function") showToast("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!");
-            if (typeof openApp === "function") openApp();
-            if (typeof openWelcomeModal === "function") openWelcomeModal("signup");
-          });
-        });
+        if (result && result.user) {
+          return window._cpbdCompleteSocialLogin(result.user, providerName);
+        }
       })
       .catch((err) => {
+        const code = err && err.code ? err.code : "";
         const msg = err && err.message ? err.message : String(err);
+        if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment" || code === "auth/web-storage-unsupported") {
+          if (typeof showToast === "function") showToast("লগইন পেজ লোড হচ্ছে...");
+          firebase.auth().signInWithRedirect(provider);
+          return;
+        }
         if (msg.includes("operation-not-allowed")) {
           alert("⚠️ Firebase Console-এ " + (providerName === "facebook" ? "Facebook" : "Google") + " Sign-in এখনো চালু (Enable) করা হয়নি।");
-        } else if (msg.includes("popup-closed-by-user")) {
+        } else if (code === "auth/popup-closed-by-user") {
           return;
         } else {
           alert("লগইন করা যায়নি: " + msg);
@@ -6390,8 +6416,23 @@ details.cpbd-faq p {
         .then(() => {
           alert("✅ পাসওয়ার্ড রিসেট লিংক আপনার ইমেইলে (" + email + ") পাঠানো হয়েছে! Inbox বা Spam ফোল্ডার চেক করুন।");
         })
-        .catch(() => {
-          alert("পাসওয়ার্ড রিসেট করার জন্য সরাসরি আমাদের WhatsApp (01932302063) অথবা Telegram (@CardPayBd02)-এ আপনার ইমেইলসহ মেসেজ দিন।");
+        .catch((err) => {
+          const code = err && err.code ? err.code : "";
+          if (code === "auth/user-not-found" && typeof db !== "undefined") {
+            db.ref("app_users").once("value").then((snap) => {
+              const val = snap.val() || {};
+              const exists = Object.values(val).some(u => u && u.email && String(u.email).toLowerCase() === email.toLowerCase());
+              if (exists) {
+                alert("এই অ্যাকাউন্টটি পুরোনো ম্যানুয়াল সাইনআপে তৈরি হওয়ায় সরাসরি রিসেট লিংক যায়নি। নতুন পাসওয়ার্ড পেতে আপনার ইমেইলসহ আমাদের WhatsApp (01932302063) অথবা Telegram (@CardPayBd02)-এ মেসেজ দিন।");
+              } else {
+                alert("এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি। দয়া করে সঠিক ইমেইল দিন অথবা নতুন অ্যাকাউন্ট খুলুন।");
+              }
+            }).catch(() => {
+              alert("পাসওয়ার্ড রিসেট করার জন্য আমাদের WhatsApp (01932302063) অথবা Telegram (@CardPayBd02)-এ যোগাযোগ করুন।");
+            });
+          } else {
+            alert("পাসওয়ার্ড রিসেট করার জন্য সরাসরি আমাদের WhatsApp (01932302063) অথবা Telegram (@CardPayBd02)-এ আপনার ইমেইলসহ মেসেজ দিন।");
+          }
         });
     } else {
       alert("পাসওয়ার্ড রিসেট করার জন্য আমাদের WhatsApp (01932302063) অথবা Telegram (@CardPayBd02)-এ যোগাযোগ করুন।");
