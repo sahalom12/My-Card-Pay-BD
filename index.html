@@ -11,6 +11,7 @@
 <!-- Firebase v8 SDK -->
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 
 <style>
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -1303,6 +1304,82 @@ details.cpbd-faq p {
 
 <!-- Auth Section (Neon Cyan Diagonal Login & Sign Up) -->
 <section id="auth-box">
+  <style>
+    @keyframes cpbdBtnShine {
+      0% { left: -120%; }
+      55%, 100% { left: 160%; }
+    }
+    .cpbd-soc-btn {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 11px 20px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.22s ease, box-shadow 0.25s ease;
+      letter-spacing: 0.2px;
+    }
+    .cpbd-soc-btn::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 50%;
+      height: 100%;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,0.45), transparent);
+      animation: cpbdBtnShine 3.6s infinite;
+      pointer-events: none;
+    }
+    .cpbd-soc-btn:hover { transform: translateY(-2px) scale(1.02); }
+    .cpbd-soc-btn:active { transform: scale(0.96); }
+    .cpbd-soc-google {
+      color: #0f172a;
+      background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+      border: 1.5px solid rgba(255,255,255,0.95);
+      box-shadow: 0 6px 20px rgba(255,255,255,0.22), 0 0 12px rgba(0,238,255,0.18);
+    }
+    .cpbd-soc-fb {
+      color: #ffffff;
+      background: linear-gradient(135deg, #1877f2 0%, #0a58ca 100%);
+      border: 1.5px solid rgba(147,197,253,0.65);
+      box-shadow: 0 6px 22px rgba(24,119,242,0.5), 0 0 14px rgba(56,189,248,0.25);
+    }
+    .auth-wa-btn, .auth-tg-btn {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.22s ease, box-shadow 0.25s ease;
+    }
+    .auth-wa-btn::after, .auth-tg-btn::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 50%;
+      height: 100%;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,0.42), transparent);
+      animation: cpbdBtnShine 3.6s infinite;
+      pointer-events: none;
+    }
+    .auth-wa-btn:hover, .auth-tg-btn:hover { transform: translateY(-2px) scale(1.03); }
+    .auth-wa-btn:active, .auth-tg-btn:active { transform: scale(0.95); }
+    .cpbd-forgot-link {
+      display: block;
+      text-align: right;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0ef;
+      margin: -12px 0 14px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.2s;
+    }
+    .cpbd-forgot-link:hover { text-decoration: underline; opacity: 0.9; }
+  </style>
   <div class="auth-wrapper" id="auth-wrapper">
     <span class="bg-animate"></span>
     <span class="bg-animate2"></span>
@@ -1321,9 +1398,18 @@ details.cpbd-faq p {
           <label>Password</label>
           <i class="fa-solid fa-lock"></i>
         </div>
+        <a class="cpbd-forgot-link animation" style="--i:3; --j:23;" onclick="handleForgotPassword()">Forgot Password? (পাসওয়ার্ড ভুলে গেছেন?)</a>
         <button type="submit" class="auth-btn animation" style="--i:3; --j:24;">Login</button>
         <div class="logreg-link animation" style="--i:4; --j:25;">
           <p>Don't have an account? <a onclick="toggleAuthMode(true)">Sign Up</a></p>
+        </div>
+        <div class="animation" style="--i:5; --j:26; display:flex; gap:8px; justify-content:center; margin-top:10px;">
+          <button type="button" onclick="socialAuthLogin('google')" class="cpbd-soc-btn cpbd-soc-google" style="flex:1; padding:8px 10px; font-size:11.5px; gap:6px;">
+            <svg width="16" height="16" viewBox="0 0 48 48" style="flex-shrink:0;"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4c-7.7 0-14.3 4.3-17.7 10.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg> Google
+          </button>
+          <button type="button" onclick="socialAuthLogin('facebook')" class="cpbd-soc-btn cpbd-soc-fb" style="flex:1; padding:8px 10px; font-size:11.5px; gap:6px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" style="flex-shrink:0;"><path fill="#FFFFFF" d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971h-1.514c-1.491 0-1.956.93-1.956 1.886v2.267h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg> Facebook
+          </button>
         </div>
       </form>
     </div>
@@ -2733,12 +2819,21 @@ details.cpbd-faq p {
       if (meEntry) {
         currentUserKey = meEntry[0];
         currentUserRecord = me || {};
-        if (!currentUserRecord.referralCode) {
-          const newCode = generateUniqueRefCode(Object.values(val));
+        if (!currentUserRecord.referralCode && !window._cpbdRefCodeLock) {
+          window._cpbdRefCodeLock = true;
+          const seed = String(currentUserRecord.email || currentUserKey || "").toLowerCase();
+          let h = 2166136261;
+          for (let i = 0; i < seed.length; i++) {
+            h ^= seed.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          const num = 1000 + ((h >>> 0) % 9000);
+          const newCode = "CPBD" + num;
+          currentUserRecord.referralCode = newCode;
           db.ref("app_users/" + currentUserKey).update({
             referralCode: newCode,
             deviceSig: currentUserRecord.deviceSig || getDeviceSignature()
-          });
+          }).catch(() => { window._cpbdRefCodeLock = false; });
         }
         renderReferralWalletUI();
         injectFavoriteButtons();
@@ -6200,5 +6295,108 @@ details.cpbd-faq p {
 })();
 </script>
 
+<script id="cpbd-social-auth-js">
+  window.socialAuthLogin = function(providerName) {
+    if (typeof firebase === "undefined" || !firebase.auth) {
+      alert("Firebase Auth লোড হয়নি। ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।");
+      return;
+    }
+    const provider = providerName === "facebook"
+      ? new firebase.auth.FacebookAuthProvider()
+      : new firebase.auth.GoogleAuthProvider();
+    firebase.auth().signInWithPopup(provider)
+      .then((result) => {
+        const u = result.user;
+        if (!u) return;
+        const email = String(u.email || (u.uid + "@facebook.user")).trim().toLowerCase();
+        const fullName = String(u.displayName || "User").trim();
+        const phone = String(u.phoneNumber || "").trim();
+        return db.ref("app_users").once("value").then((snapshot) => {
+          const data = snapshot.val() || {};
+          const users = Object.values(data);
+          const matched = users.find(x => x && x.email && String(x.email).toLowerCase() === email);
+          if (matched) {
+            if (matched.banned === true) {
+              const r = matched.banReason ? " কারণ: " + matched.banReason : "";
+              alert("আপনার অ্যাকাউন্টটি ব্যান করা হয়েছে।" + r + " সাপোর্টে যোগাযোগ করুন।");
+              return;
+            }
+            currentUser = {
+              name: matched.name || matched.username || fullName,
+              email: matched.email || email,
+              phone: matched.phone || phone
+            };
+            localStorage.setItem("card_current_user", JSON.stringify(currentUser));
+            if (typeof showToast === "function") showToast("সফলভাবে লগইন হয়েছে!");
+            if (typeof openApp === "function") openApp();
+            if (typeof openWelcomeModal === "function") openWelcomeModal("login");
+            return;
+          }
+          let h = 2166136261;
+          for (let i = 0; i < email.length; i++) {
+            h ^= email.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          const myRefCode = "CPBD" + (1000 + ((h >>> 0) % 9000));
+          const myDeviceSig = typeof getDeviceSignature === "function" ? getDeviceSignature() : "";
+          const userRecord = {
+            name: fullName,
+            username: fullName,
+            email: email,
+            password: "",
+            phone: phone,
+            authProvider: providerName,
+            referralCode: myRefCode,
+            referredBy: "",
+            deviceSig: myDeviceSig,
+            refSuspicious: false,
+            referralBonusPaid: false,
+            refWalletUSD: 0,
+            refTotalEarnedUSD: 0,
+            refCount: 0,
+            createdAt: new Date().toLocaleString("en-GB")
+          };
+          return db.ref("app_users").push(userRecord).then(() => {
+            currentUser = { name: fullName, email: email, phone: phone };
+            localStorage.setItem("card_current_user", JSON.stringify(currentUser));
+            if (typeof showToast === "function") showToast("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!");
+            if (typeof openApp === "function") openApp();
+            if (typeof openWelcomeModal === "function") openWelcomeModal("signup");
+          });
+        });
+      })
+      .catch((err) => {
+        const msg = err && err.message ? err.message : String(err);
+        if (msg.includes("operation-not-allowed")) {
+          alert("⚠️ Firebase Console-এ " + (providerName === "facebook" ? "Facebook" : "Google") + " Sign-in এখনো চালু (Enable) করা হয়নি।");
+        } else if (msg.includes("popup-closed-by-user")) {
+          return;
+        } else {
+          alert("লগইন করা যায়নি: " + msg);
+        }
+      });
+  };
+
+  window.handleForgotPassword = function() {
+    const emailEl = document.getElementById("login-email");
+    const email = (emailEl ? emailEl.value : "").trim() || prompt("আপনার অ্যাকাউন্টের ইমেইল ঠিকানা লিখুন:");
+    if (!email) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      alert("সঠিক ইমেইল ঠিকানা লিখুন (যেমন: example@gmail.com)।");
+      return;
+    }
+    if (typeof firebase !== "undefined" && firebase.auth) {
+      firebase.auth().sendPasswordResetEmail(email)
+        .then(() => {
+          alert("✅ পাসওয়ার্ড রিসেট লিংক আপনার ইমেইলে (" + email + ") পাঠানো হয়েছে! Inbox বা Spam ফোল্ডার চেক করুন।");
+        })
+        .catch(() => {
+          alert("পাসওয়ার্ড রিসেট করার জন্য সরাসরি আমাদের WhatsApp (01932302063) অথবা Telegram (@CardPayBd02)-এ আপনার ইমেইলসহ মেসেজ দিন।");
+        });
+    } else {
+      alert("পাসওয়ার্ড রিসেট করার জন্য আমাদের WhatsApp (01932302063) অথবা Telegram (@CardPayBd02)-এ যোগাযোগ করুন।");
+    }
+  };
+</script>
 </body>
 </html>
