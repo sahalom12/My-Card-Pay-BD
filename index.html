@@ -1592,7 +1592,7 @@ details.cpbd-faq p {
     <div id="cpbd-wb-banner" style="margin:0 0 12px;padding:13px 14px;border-radius:18px;background:linear-gradient(135deg,#065f46 0%,#047857 52%,#0e7490 100%);border:2px solid #6ee7b7;box-shadow:0 8px 22px rgba(16,185,129,0.32);display:flex;align-items:center;justify-content:space-between;gap:10px;">
       <div style="min-width:0;">
         <div style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.16);color:#fef08a;font-size:9px;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:4px;">🎁 স্পেশাল Welcome Bonus</div>
-        <div style="font-size:22px;font-weight:900;color:#ffffff;line-height:1.1;letter-spacing:-0.02em;">৳<span id="cpbd-wb-amt">200</span> <span style="font-size:10px;font-weight:700;color:#a7f3d0;">(Transfer Only)</span></div>
+        <div style="font-size:22px;font-weight:900;color:#ffffff;line-height:1.1;letter-spacing:-0.02em;">৳<span id="cpbd-wb-amt">350</span> <span style="font-size:10px;font-weight:700;color:#a7f3d0;">(Transfer Only)</span></div>
         <div id="cpbd-wb-sub" style="font-size:10px;color:#ecfeff;margin-top:2px;">কার্ড কেনা যাবে না — শুধু কার্ডে ট্রান্সফার করুন</div>
       </div>
       <button id="cpbd-wb-btn" type="button" onclick="cpbdTransferWelcomeBonus()" style="background:linear-gradient(90deg,#fde047,#facc15);color:#064e3b;border:none;border-radius:12px;padding:10px 12px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(250,204,21,0.4);">💳 কার্ডে ট্রান্সফার</button>
@@ -3207,6 +3207,17 @@ details.cpbd-faq p {
       msgEl.classList.add("text-rose-300");
       return;
     }
+    const allowedCard = String(s.couponCard || "").trim().toLowerCase();
+    const curCardName = String(selectedItem.name || selectedItem.title || "").trim().toLowerCase();
+    if (allowedCard && curCardName !== allowedCard && !curCardName.includes(allowedCard) && !allowedCard.includes(curCardName)) {
+      appliedCouponCode = "";
+      appliedCouponDiscount = 0;
+      if (priceEl) priceEl.textContent = selectedItem.price;
+      if (origEl) origEl.classList.add("hidden");
+      msgEl.textContent = "এই কুপন কোডটি শুধুমাত্র " + String(s.couponCard).trim() + "-এর জন্য প্রযোজ্য!";
+      msgEl.classList.add("text-rose-300");
+      return;
+    }
     appliedCouponCode = validCode;
     appliedCouponDiscount = Math.min(disc, selectedItem.price);
     const finalPrice = Math.max(0, selectedItem.price - appliedCouponDiscount);
@@ -3417,7 +3428,7 @@ details.cpbd-faq p {
     return deps.some(d =>
       d &&
       (d.status === "Approved" || d.status === "Complete") &&
-      String(d.trxId || "") !== "WELCOME-BONUS-200" &&
+      String(d.trxId || "") !== "WELCOME-BONUS-350" && String(d.trxId || "") !== "WELCOME-BONUS-200" &&
       String(d.method || "").toLowerCase() !== "welcome bonus" &&
       Number(d.amount || 0) > 0
     );
@@ -6171,8 +6182,8 @@ details.cpbd-faq p {
 
 <script id="cpbd-wb-user-js">
 (function(){
-  const BONUS_BDT = 200;
-  const BONUS_USD = Number((BONUS_BDT / 122).toFixed(2)); // $1.64
+  const BONUS_BDT = 350;
+  const BONUS_USD = Number((BONUS_BDT / 122).toFixed(2)); // $2.87
 
   function getActiveCard(){
     try {
@@ -6183,7 +6194,7 @@ details.cpbd-faq p {
   function hasClaimedInOrders(){
     try {
       if(typeof myOrders !== "function") return false;
-      return myOrders().some(o => Array.isArray(o.deposits) && o.deposits.some(d => d && d.trxId === "WELCOME-BONUS-200"));
+      return myOrders().some(o => Array.isArray(o.deposits) && o.deposits.some(d => d && d.trxId === "WELCOME-BONUS-350"));
     } catch(e){ return false; }
   }
   function setTransferred(){
@@ -6191,7 +6202,7 @@ details.cpbd-faq p {
     const btn = document.getElementById("cpbd-wb-btn");
     const amt = document.getElementById("cpbd-wb-amt");
     if(amt) amt.textContent = "0";
-    if(sub) sub.textContent = "৳200 ($" + BONUS_USD.toFixed(2) + ") আপনার কার্ডে যোগ হয়েছে ✅";
+    if(sub) sub.textContent = "৳350 ($" + BONUS_USD.toFixed(2) + ") আপনার কার্ডে যোগ হয়েছে ✅";
     if(btn){
       btn.textContent = "সম্পন্ন ✓";
       btn.disabled = true;
@@ -6213,15 +6224,15 @@ details.cpbd-faq p {
     }
     if(hasClaimedInOrders()){
       setTransferred();
-      alert("আপনি ইতিমধ্যেই ৳200 Welcome Bonus আপনার কার্ডে নিয়েছেন ✅");
+      alert("আপনি ইতিমধ্যেই ৳350 Welcome Bonus আপনার কার্ডে নিয়েছেন ✅");
       return;
     }
     const activeCard = getActiveCard();
     if(!activeCard){
-      alert("⚠️ আগে একটি কার্ড অ্যাক্টিভ করুন!\n\nআপনার এখনো কোনো সক্রিয় (Approved) কার্ড নেই। একটি কার্ড অর্ডার ও অ্যাক্টিভ হওয়ার পর এই ৳200 ($1.64) Welcome Bonus সরাসরি আপনার কার্ডে ট্রান্সফার করতে পারবেন।");
+      alert("⚠️ আগে একটি কার্ড অ্যাক্টিভ করুন!\n\nআপনার এখনো কোনো সক্রিয় (Approved) কার্ড নেই। একটি কার্ড অর্ডার ও অ্যাক্টিভ হওয়ার পর এই ৳350 ($1.64) Welcome Bonus সরাসরি আপনার কার্ডে ট্রান্সফার করতে পারবেন।");
       return;
     }
-    if(!confirm("৳200 Welcome Bonus ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার অ্যাক্টিভ কার্ড (" + activeCard.itemName + ") ব্যালেন্সে যোগ করবেন?")) return;
+    if(!confirm("৳350 Welcome Bonus ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার অ্যাক্টিভ কার্ড (" + activeCard.itemName + ") ব্যালেন্সে যোগ করবেন?")) return;
 
     const btn = document.getElementById("cpbd-wb-btn");
     if(btn){ btn.disabled = true; btn.textContent = "যোগ হচ্ছে..."; }
@@ -6232,7 +6243,7 @@ details.cpbd-faq p {
       amount: BONUS_BDT,
       usdAmount: BONUS_USD,
       method: "Welcome Bonus",
-      trxId: "WELCOME-BONUS-200",
+      trxId: "WELCOME-BONUS-350",
       status: "Approved",
       note: "Welcome Bonus থেকে কার্ডে ট্রান্সফার",
       createdAt: new Date().toISOString()
@@ -6252,7 +6263,7 @@ details.cpbd-faq p {
         if(typeof renderCards === "function") renderCards();
         if(typeof updateHomeSummary === "function") updateHomeSummary();
         setTransferred();
-        alert("সফল! ৳200 ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার কার্ডে যোগ হয়েছে! 🎉");
+        alert("সফল! ৳350 ($" + BONUS_USD.toFixed(2) + ") সরাসরি আপনার কার্ডে যোগ হয়েছে! 🎉");
       })
       .catch(err => {
         if(btn){ btn.disabled = false; btn.textContent = "💳 কার্ডে ট্রান্সফার"; }
